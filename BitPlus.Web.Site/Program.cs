@@ -5,6 +5,7 @@ using BitPlus.Web.Site.Middlewares;
 using BitPlus.Web.Site.OAuth;
 using BitPlus.Web.Site.Plugins;
 using BitPlus.Web.Site.Widgets;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -101,6 +102,16 @@ if (installed) await app.SyncWidgetsAsync();
 
 // 기본 다국어 문장(Data/Languages.json: 긴 안내 문장·메일 기본 본문)을 다국어 테이블에 맞춤 (없는 행만 추가) — 설치 후에만
 if (installed) await app.SyncLanguagesAsync();
+
+// 8-0. 리버스 프록시(Nginx·Docker)가 전달한 원본 스킴(https)과 클라이언트 IP 복원 (OAuth 콜백·메일 링크·접속 IP가 https/실제 IP로 인식되도록 최상단 등록)
+var forwardedOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = null
+};
+forwardedOptions.KnownIPNetworks.Clear();
+forwardedOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedOptions);
 
 // 8. 오류 페이지(wwwroot/html: 상태 코드별 HTML, API 는 Result JSON) → 전역 에러 로깅 미들웨어 (미처리 예외 로깅 후 다시 던져 오류 페이지로 이어짐)
 app.UseErrorPages();
